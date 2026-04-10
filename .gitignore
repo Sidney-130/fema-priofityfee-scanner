@@ -1,0 +1,8 @@
+.env.example
+.claude
+/node_modules
+dist
+build
+coverage
+*.log
+PROJECT.md
