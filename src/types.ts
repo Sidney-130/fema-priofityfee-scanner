@@ -3,11 +3,12 @@ import { Protocol } from "./protocols";
 
 // ─── Config ──────────────────────────────────────────────────────────────────
 
+export type SolanaCluster = "mainnet-beta" | "devnet";
+
 export interface FemaConfig {
   rpcUrl: string;
+  cluster: SolanaCluster;
   cacheDurationMs: number;
-  supabaseUrl?: string;
-  supabaseKey?: string;
 }
 
 // ─── estimateFee options & result ────────────────────────────────────────────
@@ -69,15 +70,3 @@ export interface FeeSnapshot {
   txCount: number;
 }
 
-// ─── Supabase row shape ───────────────────────────────────────────────────────
-
-export interface FeeHistoryRow {
-  id?: number;
-  timestamp: string;
-  avg_fee: number;
-  median_fee: number;
-  p25_fee: number;
-  p75_fee: number;
-  congestion_level: CongestionLevel;
-  tx_count: number;
-}

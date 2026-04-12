@@ -1,6 +1,12 @@
-import { Speed, Strategy, CongestionLevel, FeeSnapshot, FeeEntry } from "../types";
+import {
+  Speed,
+  Strategy,
+  CongestionLevel,
+  FeeSnapshot,
+  FeeEntry,
+} from "../types";
 
-const MIN_PROGRAM_SAMPLES = 15; // minimum matches before we trust program-filtered data
+const MIN_PROGRAM_SAMPLES = 15;
 
 /**
  * Filter a fee entry dataset to entries that share at least one program
@@ -8,7 +14,7 @@ const MIN_PROGRAM_SAMPLES = 15; // minimum matches before we trust program-filte
  */
 export function filterByPrograms(
   entries: FeeEntry[],
-  programIds: string[]
+  programIds: string[],
 ): { fees: number[]; programFiltered: boolean } {
   if (programIds.length === 0) {
     return { fees: entries.map((e) => e.fee), programFiltered: false };
@@ -16,7 +22,7 @@ export function filterByPrograms(
 
   const targetSet = new Set(programIds);
   const matched = entries.filter((e) =>
-    e.programs.some((p) => targetSet.has(p))
+    e.programs.some((p) => targetSet.has(p)),
   );
 
   if (matched.length >= MIN_PROGRAM_SAMPLES) {
@@ -82,7 +88,7 @@ export function calculateFee(
   speed: Speed,
   strategy: Strategy,
   maxFee?: number,
-  computeUnits?: number
+  computeUnits?: number,
 ): CalcResult {
   let fees = rawFees.length > 0 ? [...rawFees].sort((a, b) => a - b) : [1];
 

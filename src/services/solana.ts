@@ -104,9 +104,7 @@ async function scanBlocks(
 
           if (microLamportsPerCU <= 0) continue;
 
-          // Extract program IDs from the transaction's instructions
           const programs = extractProgramIdsFromBlock(tx.transaction);
-
           entries.push({ fee: microLamportsPerCU, programs });
         }
       } catch {

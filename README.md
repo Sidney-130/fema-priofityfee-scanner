@@ -2,6 +2,8 @@
 
 FEMA is a TypeScript SDK that calculates optimal priority fees for Solana transactions in real time. Instead of hardcoding a fee or guessing, developers install FEMA and call one function to get the right fee based on what the network is actually paying right now.
 
+Supports **mainnet-beta** and **devnet**.
+
 ---
 
 ## The Problem
@@ -42,7 +44,8 @@ import { ComputeBudgetProgram } from "@solana/web3.js";
 
 // Configure once at app startup
 init({
-  rpcUrl: "https://mainnet.helius-rpc.com/?api-key=YOUR_KEY",
+  cluster: "mainnet-beta", // or "devnet"
+  rpcUrl: "https://mainnet.helius-rpc.com/?api-key=YOUR_KEY", // optional override
 });
 
 // Get the recommended fee
@@ -62,8 +65,8 @@ That is all a developer needs to do. No RPC calls, no math, no guessing.
 
 ```ts
 const result = await estimateFee({
-  speed:        "slow" | "medium" | "fast",   // how urgently you need it to land
-  strategy:     "cheap" | "balanced" | "aggressive", // how competitive to be
+  speed:        "slow" | "medium" | "fast",             // how urgently you need it to land
+  strategy:     "cheap" | "balanced" | "aggressive",    // how competitive to be
   protocol:     "jupiter" | "raydium" | "orca" | "nft" | "pumpfun" | "openbook" | "system" | "token",
   transaction:  myTransaction,   // pass your actual tx for automatic protocol detection
   maxFee:       500_000,         // optional cap in microLamports
@@ -163,70 +166,41 @@ The `fee` value is in **microLamports per compute unit** — the exact unit that
 
 ```ts
 init({
-  rpcUrl:          "https://your-rpc.com",  // required
-  cacheDurationMs: 7000,                    // how long to cache results (default: 7s)
-  supabaseUrl:     "https://xxx.supabase.co", // optional
-  supabaseKey:     "your-anon-key",           // optional
+  cluster:         "mainnet-beta",          // "mainnet-beta" | "devnet" (default: "mainnet-beta")
+  rpcUrl:          "https://your-rpc.com",  // optional — overrides the cluster default
+  cacheDurationMs: 7000,                    // how long to cache results in ms (default: 7000)
 });
 ```
 
-Or use a `.env` file:
+### Cluster RPC defaults
+
+| Cluster | Default RPC |
+|---------|-------------|
+| `mainnet-beta` | `https://api.mainnet-beta.solana.com` |
+| `devnet` | `https://api.devnet.solana.com` |
+
+Or configure via `.env`:
 
 ```env
-SOLANA_RPC_URL=https://mainnet.helius-rpc.com/?api-key=YOUR_KEY
+# Network: mainnet-beta (default) or devnet
+SOLANA_CLUSTER=mainnet-beta
+
+# Helius API key — get one free at https://helius.dev
+# The base URL is set in code; only your key goes here
+HELIUS_API_KEY=your-api-key-here
+
+# Optional: use a different RPC provider entirely (overrides HELIUS_API_KEY)
+# SOLANA_RPC_URL=https://your-custom-rpc.com
+
+# How long to cache fee data in milliseconds (default: 7000)
 CACHE_DURATION_MS=7000
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_KEY=your-anon-key
 ```
-
----
-
-## Supabase (Optional)
-
-If Supabase credentials are provided, FEMA will:
-
-- Store a fee snapshot every 15 seconds into a `fee_history` table
-- Use the most recent stored snapshot as a fallback if the RPC goes down
-
-Create the table in your Supabase SQL editor:
-
-```sql
-create table fee_history (
-  id               bigint generated always as identity primary key,
-  timestamp        timestamptz not null,
-  avg_fee          numeric not null,
-  median_fee       numeric not null,
-  p25_fee          numeric not null,
-  p75_fee          numeric not null,
-  congestion_level text not null,
-  tx_count         integer not null
-);
-```
-
-If no Supabase credentials are set, FEMA skips this layer silently and still works fine.
-
----
-
-## Optional HTTP Server
-
-FEMA includes an Express server for teams who want to expose fee estimation over HTTP instead of importing the package directly.
-
-```bash
-npm run server
-```
-
-| Endpoint | Description |
-|----------|-------------|
-| `GET /health` | Check server status and RPC URL |
-| `GET /estimate-fee?speed=fast&strategy=balanced` | Get a fee recommendation |
-| `GET /stats` | Get fee with full distribution stats |
-| `GET /fees` | Get recent fee history from Supabase |
 
 ---
 
 ## RPC Recommendations
 
-The public Solana RPC (`api.mainnet-beta.solana.com`) rate-limits aggressively. For reliable results use a private RPC:
+The public Solana RPC endpoints rate-limit aggressively. For reliable results use a private RPC:
 
 - [Helius](https://helius.dev) — free tier available
 - [QuickNode](https://quicknode.com)
@@ -239,14 +213,19 @@ The public Solana RPC (`api.mainnet-beta.solana.com`) rate-limits aggressively. 
 ```
 src/
 ├── index.ts              # SDK entry point — estimateFee() and init()
-├── server.ts             # Optional Express HTTP server
 ├── types.ts              # TypeScript types and interfaces
-├── config.ts             # Configuration management
+├── config.ts             # Configuration and cluster RPC resolution
 ├── protocols.ts          # Known protocol registry (Jupiter, Raydium, etc.)
 ├── engine/
 │   └── feeCalculator.ts  # Percentile math, strategy modifiers, outlier filtering
 └── services/
-    ├── solana.ts          # RPC data fetching and block scanning
-    ├── cache.ts           # In-memory TTL cache
-    └── database.ts        # Supabase persistence and fallback reads
+    ├── solana.ts         # RPC data fetching and block scanning
+    ├── cache.ts          # In-memory TTL cache
+    └── database.ts       # In-memory snapshot store and fallback
 ```
+
+---
+
+## License
+
+MIT

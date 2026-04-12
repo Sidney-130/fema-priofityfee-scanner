@@ -9,7 +9,6 @@ import {
 } from "./services/solana";
 import { getProtocolProgramIds, detectProtocol, PROTOCOLS } from "./protocols";
 import {
-  getLatestSnapshot,
   setLatestSnapshot,
   startPersistedInterval,
   getLatestSnapshotSync,
@@ -26,6 +25,7 @@ export type {
   Speed,
   Strategy,
   CongestionLevel,
+  SolanaCluster,
 } from "./types";
 export type { Protocol } from "./protocols";
 export { PROTOCOLS } from "./protocols";
@@ -34,12 +34,33 @@ export { PROTOCOLS } from "./protocols";
 
 let _started = false;
 
+// Deduplicate concurrent fetches — if a block scan is already in flight,
+// all callers share the same promise instead of each firing their own RPC requests.
+let _pendingFetch: Promise<FeeEntry[]> | null = null;
+
+async function fetchEntries(needsProgramData: boolean): Promise<FeeEntry[]> {
+  if (_pendingFetch) return _pendingFetch;
+  _pendingFetch = fetchRecentPriorityFees(30, needsProgramData).finally(() => {
+    _pendingFetch = null;
+  });
+  return _pendingFetch;
+}
+
 export function init(config: Partial<FemaConfig>): void {
   applyConfig(config);
   resetConnection();
 
   if (!_started) {
-    startPersistedInterval(() => getLatestSnapshotSync(), 15_000);
+    // Pre-warm the cache so the first estimateFee call is instant
+    fetchEntries(true).then((entries) => {
+      if (entries.length > 0) {
+        const { snapshot } = calculateFee(entries.map(e => e.fee).sort((a, b) => a - b), "medium", "balanced");
+        setCache(snapshot, entries);
+        setLatestSnapshot(snapshot);
+      }
+    }).catch(() => { /* silent — cache will be populated on first call */ });
+
+    startPersistedInterval(() => getLatestSnapshotSync(), 30_000);
     _started = true;
   }
 }
@@ -91,20 +112,19 @@ export async function estimateFee(
   let fromFallback = false;
 
   try {
-    entries = await fetchRecentPriorityFees(30, needsProgramData);
+    entries = await fetchEntries(needsProgramData);
     if (entries.length === 0) throw new Error("No fee data returned from RPC");
   } catch (err) {
     console.warn("[FEMA] RPC fetch failed, using fallback:", (err as Error).message);
     fromFallback = true;
   }
 
-  // 4. Fallback: most recent Supabase record
+  // 4. Fallback: most recent in-memory snapshot
   if (fromFallback || entries.length === 0) {
-    const dbSnapshot = await getLatestSnapshot().catch(() => null);
-    const fallbackFees = dbSnapshot
-      ? reconstructFees(dbSnapshot.p25Fee, dbSnapshot.medianFee, dbSnapshot.p75Fee)
+    const cached = getLatestSnapshotSync();
+    const fallbackFees = cached
+      ? reconstructFees(cached.p25Fee, cached.medianFee, cached.p75Fee)
       : [1000];
-    // Fallback data has no program info
     entries = fallbackFees.map((fee) => ({ fee, programs: [] }));
   }
 

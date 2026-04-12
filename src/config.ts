@@ -1,21 +1,41 @@
-import dotenv from "dotenv";
-import { FemaConfig } from "./types";
+import { FemaConfig, SolanaCluster } from "./types";
 
-dotenv.config();
+const CLUSTER_RPC: Record<SolanaCluster, string> = {
+  "mainnet-beta": "https://api.mainnet-beta.solana.com",
+  "devnet": "https://api.devnet.solana.com",
+};
 
-const DEFAULT_RPC = "https://api.mainnet-beta.solana.com";
 const DEFAULT_CACHE_MS = 7000;
 
+function resolveCluster(): SolanaCluster {
+  const raw = process.env.SOLANA_CLUSTER ?? "mainnet-beta";
+  if (raw === "devnet") return "devnet";
+  return "mainnet-beta";
+}
+
+const HELIUS_RPC = "https://mainnet.helius-rpc.com/?api-key=";
+
+function resolveRpc(cluster: SolanaCluster): string {
+  if (process.env.SOLANA_RPC_URL) return process.env.SOLANA_RPC_URL;
+  if (process.env.HELIUS_API_KEY) return `${HELIUS_RPC}${process.env.HELIUS_API_KEY}`;
+  return CLUSTER_RPC[cluster];
+}
+
+const defaultCluster = resolveCluster();
+
 let _config: FemaConfig = {
-  rpcUrl: process.env.SOLANA_RPC_URL ?? DEFAULT_RPC,
+  cluster: defaultCluster,
+  rpcUrl: resolveRpc(defaultCluster),
   cacheDurationMs: Number(process.env.CACHE_DURATION_MS ?? DEFAULT_CACHE_MS),
-  supabaseUrl: process.env.SUPABASE_URL,
-  supabaseKey: process.env.SUPABASE_KEY,
 };
 
 export function init(overrides: Partial<FemaConfig>): void {
-  _config = { ..._config, ...overrides };
+  const cluster = overrides.cluster ?? _config.cluster;
+  const rpcUrl = overrides.rpcUrl ?? resolveRpc(cluster);
+  _config = { ..._config, ...overrides, cluster, rpcUrl };
 }
+
+export { CLUSTER_RPC };
 
 export function getConfig(): FemaConfig {
   return _config;
