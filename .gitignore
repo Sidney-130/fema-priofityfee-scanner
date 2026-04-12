@@ -1,5 +1,4 @@
-.env.example
-.claude
+.env
 /node_modules
 dist
 build
