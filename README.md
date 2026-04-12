@@ -8,7 +8,7 @@ Supports **mainnet-beta** and **devnet**.
 
 ## The Problem
 
-Every Solana transaction can include a priority fee — a tip paid to validators to land the transaction faster. Set it too low and your transaction gets stuck or dropped. Set it too high and you overpay.
+Every Solana transaction can include a priority fee, a tip paid to validators to land the transaction faster. Set it too low and your transaction gets stuck or dropped. Set it too high and you overpay.
 
 The fee you need also depends on what kind of transaction you are sending. A Jupiter swap competes with other Jupiter swaps. An NFT mint competes with other NFT mints. They are not in the same queue, so they should not use the same fee.
 
@@ -65,30 +65,30 @@ That is all a developer needs to do. No RPC calls, no math, no guessing.
 
 ```ts
 const result = await estimateFee({
-  speed:        "fast",        // "slow" | "medium" | "fast"
-  strategy:     "balanced",   // "cheap" | "balanced" | "aggressive"
-  protocol:     "jupiter",    // see supported protocols below
-  transaction:  myTransaction, // pass your actual tx for automatic protocol detection
-  maxFee:       500_000,       // optional cap in microLamports
-  includeStats: true,          // include full distribution in response
+  speed: "fast", // "slow" | "medium" | "fast"
+  strategy: "balanced", // "cheap" | "balanced" | "aggressive"
+  protocol: "jupiter", // see supported protocols below
+  transaction: myTransaction, // pass your actual tx for automatic protocol detection
+  maxFee: 500_000, // optional cap in microLamports
+  includeStats: true, // include full distribution in response
 });
 ```
 
 ### Speed
 
-| Speed | Percentile | What it means |
-|-------|-----------|---------------|
-| `slow` | p25 | Cheaper. May take a few blocks to land. |
-| `medium` | p50 | Balanced. Lands within a couple of blocks. |
-| `fast` | p75 | More expensive. Designed to land in the next block. |
+| Speed    | Percentile | What it means                                       |
+| -------- | ---------- | --------------------------------------------------- |
+| `slow`   | p25        | Cheaper. May take a few blocks to land.             |
+| `medium` | p50        | Balanced. Lands within a couple of blocks.          |
+| `fast`   | p75        | More expensive. Designed to land in the next block. |
 
 ### Strategy
 
-| Strategy | Adjustment | What it means |
-|----------|-----------|---------------|
-| `cheap` | −10 percentile points | Slightly undercut the target. Risk: might not land if the network spikes. |
-| `balanced` | none | Hit the target exactly. Safe default for most use cases. |
-| `aggressive` | +15 percentile points | Slightly overpay to guarantee landing. |
+| Strategy     | Adjustment            | What it means                                                             |
+| ------------ | --------------------- | ------------------------------------------------------------------------- |
+| `cheap`      | −10 percentile points | Slightly undercut the target. Risk: might not land if the network spikes. |
+| `balanced`   | none                  | Hit the target exactly. Safe default for most use cases.                  |
+| `aggressive` | +15 percentile points | Slightly overpay to guarantee landing.                                    |
 
 ---
 
@@ -98,13 +98,19 @@ The most powerful feature of FEMA. When you specify a protocol, FEMA filters the
 
 ```ts
 // Jupiter swap
-const { fee: swapFee } = await estimateFee({ speed: "fast", protocol: "jupiter" });
+const { fee: swapFee } = await estimateFee({
+  speed: "fast",
+  protocol: "jupiter",
+});
 
 // NFT mint
 const { fee: nftFee } = await estimateFee({ speed: "fast", protocol: "nft" });
 
 // Pump.fun trade
-const { fee: pumpFee } = await estimateFee({ speed: "fast", protocol: "pumpfun" });
+const { fee: pumpFee } = await estimateFee({
+  speed: "fast",
+  protocol: "pumpfun",
+});
 ```
 
 Alternatively, pass your actual transaction and FEMA will detect the protocol automatically:
@@ -118,16 +124,16 @@ const { fee } = await estimateFee({
 
 ### Supported Protocols
 
-| Protocol | Programs Included |
-|----------|------------------|
-| `jupiter` | Jupiter V4, Jupiter V6 |
-| `raydium` | Raydium AMM V4, AMM V5, CLMM |
-| `orca` | Orca Whirlpool, Orca V1 |
-| `nft` | Token Metadata, Candy Machine V2/V3, Auction House |
-| `pumpfun` | Pump.fun |
-| `openbook` | OpenBook V1, OpenBook V2 |
-| `system` | System Program (SOL transfers) |
-| `token` | Token Program, Token 2022, Associated Token Program |
+| Protocol   | Programs Included                                   |
+| ---------- | --------------------------------------------------- |
+| `jupiter`  | Jupiter V4, Jupiter V6                              |
+| `raydium`  | Raydium AMM V4, AMM V5, CLMM                        |
+| `orca`     | Orca Whirlpool, Orca V1                             |
+| `nft`      | Token Metadata, Candy Machine V2/V3, Auction House  |
+| `pumpfun`  | Pump.fun                                            |
+| `openbook` | OpenBook V1, OpenBook V2                            |
+| `system`   | System Program (SOL transfers)                      |
+| `token`    | Token Program, Token 2022, Associated Token Program |
 
 ---
 
@@ -166,18 +172,18 @@ The `fee` value is in **microLamports per compute unit** — the exact unit that
 
 ```ts
 init({
-  cluster:         "mainnet-beta",          // "mainnet-beta" | "devnet" (default: "mainnet-beta")
-  rpcUrl:          "https://your-rpc.com",  // optional — overrides the cluster default
-  cacheDurationMs: 7000,                    // how long to cache results in ms (default: 7000)
+  cluster: "mainnet-beta", // "mainnet-beta" | "devnet" (default: "mainnet-beta")
+  rpcUrl: "https://your-rpc.com", // optional — overrides the cluster default
+  cacheDurationMs: 7000, // how long to cache results in ms (default: 7000)
 });
 ```
 
 ### Cluster RPC defaults
 
-| Cluster | Default RPC |
-|---------|-------------|
+| Cluster        | Default RPC                           |
+| -------------- | ------------------------------------- |
 | `mainnet-beta` | `https://api.mainnet-beta.solana.com` |
-| `devnet` | `https://api.devnet.solana.com` |
+| `devnet`       | `https://api.devnet.solana.com`       |
 
 Or configure via `.env`:
 
