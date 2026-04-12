@@ -24,7 +24,7 @@ FEMA solves this by scanning recent blocks, building a real fee distribution, an
 4. If you specify a protocol or pass your transaction, it filters the data to only transactions that used the same programs as yours
 5. It returns the fee at the percentile matching your chosen speed and strategy
 
-Results are cached for 5–10 seconds to avoid hammering the RPC on every call.
+Results are cached for 30 seconds to avoid hammering the RPC on every call.
 
 ---
 
@@ -65,12 +65,12 @@ That is all a developer needs to do. No RPC calls, no math, no guessing.
 
 ```ts
 const result = await estimateFee({
-  speed:        "slow" | "medium" | "fast",             // how urgently you need it to land
-  strategy:     "cheap" | "balanced" | "aggressive",    // how competitive to be
-  protocol:     "jupiter" | "raydium" | "orca" | "nft" | "pumpfun" | "openbook" | "system" | "token",
-  transaction:  myTransaction,   // pass your actual tx for automatic protocol detection
-  maxFee:       500_000,         // optional cap in microLamports
-  includeStats: true,            // include full distribution in response
+  speed:        "fast",        // "slow" | "medium" | "fast"
+  strategy:     "balanced",   // "cheap" | "balanced" | "aggressive"
+  protocol:     "jupiter",    // see supported protocols below
+  transaction:  myTransaction, // pass your actual tx for automatic protocol detection
+  maxFee:       500_000,       // optional cap in microLamports
+  includeStats: true,          // include full distribution in response
 });
 ```
 
