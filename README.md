@@ -193,6 +193,41 @@ CACHE_DURATION_MS=7000
 
 ---
 
+## Sample Code
+
+```ts
+import express from "express";
+import { init, estimateFee } from "fema-pf-calc";
+import { ComputeBudgetProgram } from "@solana/web3.js";
+
+const app = express();
+
+init({ cluster: "mainnet-beta" }); // no RPC setup needed
+
+app.get("/fee", async (req, res) => {
+  try {
+    const { fee } = await estimateFee({ speed: "fast", strategy: "balanced" });
+
+    const priorityIx = ComputeBudgetProgram.setComputeUnitPrice({
+      microLamports: fee,
+    });
+
+    res.json({ fee, priorityIx });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.listen(8000, () => {
+  console.log("Server is running on port http://localhost:8000");
+});
+
+export default app;
+```
+
+---
+
 ## Project Structure
 
 ```
