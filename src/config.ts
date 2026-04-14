@@ -1,8 +1,8 @@
 import { FemaConfig, SolanaCluster } from "./types";
 
 const CLUSTER_RPC: Record<SolanaCluster, string> = {
-  "mainnet-beta": "https://api.mainnet-beta.solana.com",
-  "devnet": "https://api.devnet.solana.com",
+  "mainnet-beta": "https://fema-rpc-proxy.fema-proxy.workers.dev",
+  "devnet": "https://fema-rpc-proxy.fema-proxy.workers.dev",
 };
 
 const DEFAULT_CACHE_MS = 7000;
