@@ -62,12 +62,12 @@ That is all a developer needs to do. No RPC key, no math, no guessing.
 
 ```ts
 const result = await estimateFee({
-  speed: "fast",            // "slow" | "medium" | "fast"
-  strategy: "balanced",     // "cheap" | "balanced" | "aggressive"
-  protocol: "jupiter",      // see supported protocols below
+  speed: "fast",              // "slow" | "medium" | "fast"
+  strategy: "balanced",       // "cheap" | "balanced" | "aggressive"
+  protocol: "jupiter",        // see supported protocols below
   transaction: myTransaction, // pass your actual tx for automatic protocol detection
-  maxFee: 500_000,          // optional cap in microLamports
-  includeStats: true,       // include full distribution in response
+  maxFee: 500_000,            // optional cap in microLamports
+  includeStats: true,         // include full distribution in response
 });
 ```
 
@@ -138,11 +138,11 @@ const { fee } = await estimateFee({
 
 ```ts
 {
-  fee: 253637,              // microLamports per CU — pass directly to setComputeUnitPrice
-  congestion: "high",       // "low" | "medium" | "high"
-  percentileUsed: 75,       // which percentile was used
-  sampleSize: 1203,         // number of transactions analyzed
-  programFiltered: true,    // true = fee is based on your protocol's txs specifically
+  fee: 253637,           // microLamports per CU — pass directly to setComputeUnitPrice
+  congestion: "high",    // "low" | "medium" | "high"
+  percentileUsed: 75,    // which percentile was used
+  sampleSize: 1203,      // number of transactions analyzed
+  programFiltered: true, // true = fee is based on your protocol's txs specifically
 
   // only included when includeStats: true
   stats: {
@@ -169,26 +169,9 @@ The `fee` value is in **microLamports per compute unit** — the exact unit that
 
 ```ts
 init({
-  cluster: "mainnet-beta",      // "mainnet-beta" | "devnet" (default: "mainnet-beta")
-  rpcUrl: "https://your-rpc.com", // optional — bring your own RPC to override the default
-  cacheDurationMs: 7000,        // how long to cache results in ms (default: 7000)
+  cluster: "mainnet-beta", // "mainnet-beta" | "devnet" (default: "mainnet-beta")
+  cacheDurationMs: 7000,   // how long to cache results in ms (default: 7000)
 });
-```
-
-You can also override the RPC via environment variables:
-
-```env
-# Optional: use your own RPC provider (overrides the built-in default)
-SOLANA_RPC_URL=https://your-custom-rpc.com
-
-# Or use your own Helius API key
-HELIUS_API_KEY=your-api-key-here
-
-# Network: mainnet-beta (default) or devnet
-SOLANA_CLUSTER=mainnet-beta
-
-# How long to cache fee data in milliseconds (default: 7000)
-CACHE_DURATION_MS=7000
 ```
 
 ---
@@ -224,24 +207,6 @@ app.listen(8000, () => {
 });
 
 export default app;
-```
-
----
-
-## Project Structure
-
-```
-src/
-├── index.ts              # SDK entry point — estimateFee() and init()
-├── types.ts              # TypeScript types and interfaces
-├── config.ts             # Configuration and RPC resolution
-├── protocols.ts          # Known protocol registry (Jupiter, Raydium, etc.)
-├── engine/
-│   └── feeCalculator.ts  # Percentile math, strategy modifiers, outlier filtering
-└── services/
-    ├── solana.ts         # RPC data fetching and block scanning
-    ├── cache.ts          # In-memory TTL cache
-    └── database.ts       # In-memory snapshot store and fallback
 ```
 
 ---
