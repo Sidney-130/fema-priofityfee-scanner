@@ -30,6 +30,19 @@ export type {
 export type { Protocol } from "./protocols";
 export { PROTOCOLS } from "./protocols";
 
+// ─── safeSend ─────────────────────────────────────────────────────────────────
+
+export { safeSend } from "./safeSend";
+export type {
+  SafeSendOptions,
+  SafeSendResult,
+  SafeSendNetwork,
+  SafeSendMode,
+  SafeSendError,
+  WalletAdapter,
+  AIExplanation,
+} from "./safeSend/types";
+
 // ─── SDK initialisation ───────────────────────────────────────────────────────
 
 let _started = false;
