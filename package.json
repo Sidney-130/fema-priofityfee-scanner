@@ -22,6 +22,7 @@
     "build": "tsc",
     "prepublishOnly": "npm run build",
     "dev": "ts-node test-fees.ts",
+    "test:safesend": "ts-node test-safesend.ts",
     "lint": "eslint src/**/*.ts"
   },
   "keywords": [
