@@ -1,6 +1,6 @@
 {
   "name": "fema-pf-calc",
-  "version": "1.0.7",
+  "version": "1.1.0",
   "description": "Intelligent Solana priority fee estimation engine",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
