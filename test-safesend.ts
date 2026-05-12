@@ -1,6 +1,8 @@
 import dotenv from "dotenv";
 dotenv.config();
 
+import fs from "fs";
+import path from "path";
 import {
   Keypair,
   Transaction,
@@ -21,22 +23,37 @@ const DEVNET_RPC = process.env.HELIUS_API_KEY
   ? `https://devnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY}`
   : "https://api.devnet.solana.com";
 
+const KEYPAIR_PATH = path.join(__dirname, "test-keypair.json");
+const MIN_BALANCE_SOL = 0.05; // airdrop only when below this
+
 const W = 60;
 const line = "─".repeat(W);
 const pad = (s: string) => s.padEnd(W);
 
-// ─── Wallet adapter for testing ───────────────────────────────────────────────
-// In production, this comes from Phantom / Backpack / etc.
-// In tests, we sign locally with a Keypair — private key never leaves this script.
+// ─── Persistent keypair ───────────────────────────────────────────────────────
+// Saved to test-keypair.json (gitignored) so the same address is reused across
+// runs — avoids hitting the devnet faucet rate limit (1 SOL/project/day).
+
+function loadOrCreateKeypair(): Keypair {
+  if (fs.existsSync(KEYPAIR_PATH)) {
+    const raw = JSON.parse(fs.readFileSync(KEYPAIR_PATH, "utf-8")) as number[];
+    return Keypair.fromSecretKey(Uint8Array.from(raw));
+  }
+  const kp = Keypair.generate();
+  fs.writeFileSync(KEYPAIR_PATH, JSON.stringify(Array.from(kp.secretKey)));
+  return kp;
+}
+
+// ─── Wallet adapter ───────────────────────────────────────────────────────────
+// In production this is Phantom / Backpack / etc.
+// In tests, we sign locally — private key never leaves this script.
 
 function makeWallet(keypair: Keypair): WalletAdapter {
   return {
-    signTransaction: async <T extends Transaction | VersionedTransaction>(tx: T): Promise<T> => {
-      if (tx instanceof Transaction) {
-        tx.sign(keypair);
-      }
-      // VersionedTransaction signing requires keypair.sign() separately;
-      // omitted here since all test txs are legacy Transactions.
+    signTransaction: async <T extends Transaction | VersionedTransaction>(
+      tx: T
+    ): Promise<T> => {
+      if (tx instanceof Transaction) tx.sign(keypair);
       return tx;
     },
   };
@@ -44,9 +61,22 @@ function makeWallet(keypair: Keypair): WalletAdapter {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-async function airdrop(connection: Connection, pubkey: PublicKey, sol: number): Promise<void> {
-  process.stdout.write(`  Requesting ${sol} SOL airdrop...`);
-  const sig = await connection.requestAirdrop(pubkey, sol * LAMPORTS_PER_SOL);
+async function ensureFunded(
+  connection: Connection,
+  pubkey: PublicKey,
+  label: string
+): Promise<void> {
+  const balance = await connection.getBalance(pubkey);
+  const sol = balance / LAMPORTS_PER_SOL;
+  process.stdout.write(`  ${label} balance: ${sol.toFixed(4)} SOL`);
+
+  if (sol >= MIN_BALANCE_SOL) {
+    process.stdout.write(" — sufficient, skipping airdrop.\n");
+    return;
+  }
+
+  process.stdout.write(" — requesting airdrop...");
+  const sig = await connection.requestAirdrop(pubkey, 1 * LAMPORTS_PER_SOL);
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
   await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight });
   process.stdout.write(" done.\n");
@@ -58,25 +88,25 @@ function header(title: string): void {
   console.log("└" + line + "┘");
 }
 
-function printResult(label: string, value: string, indent = 2): void {
-  const prefix = " ".repeat(indent);
-  console.log(`${prefix}${label.padEnd(18)} ${value}`);
+function row(label: string, value: string): void {
+  console.log(`  ${label.padEnd(18)} ${value}`);
 }
 
 // ─── Test 1: Successful SOL transfer ─────────────────────────────────────────
 
-async function testHappyPath(connection: Connection): Promise<void> {
+async function testHappyPath(
+  connection: Connection,
+  sender: Keypair
+): Promise<void> {
   header("TEST 1 — Successful devnet SOL transfer");
 
-  const sender = Keypair.generate();
   const recipient = Keypair.generate();
-
   console.log();
-  console.log(`  Sender  : ${sender.publicKey.toBase58()}`);
+  console.log(`  Sender   : ${sender.publicKey.toBase58()}`);
   console.log(`  Recipient: ${recipient.publicKey.toBase58()}`);
   console.log();
 
-  await airdrop(connection, sender.publicKey, 0.1);
+  await ensureFunded(connection, sender.publicKey, "Sender");
 
   const tx = new Transaction().add(
     SystemProgram.transfer({
@@ -87,6 +117,7 @@ async function testHappyPath(connection: Connection): Promise<void> {
   );
   tx.feePayer = sender.publicKey;
 
+  console.log();
   const result = await safeSend({
     tx,
     wallet: makeWallet(sender),
@@ -96,31 +127,31 @@ async function testHappyPath(connection: Connection): Promise<void> {
 
   console.log();
   if (result.success) {
-    printResult("Status:", "SUCCESS");
-    printResult("Signature:", result.signature!.slice(0, 20) + "...");
-    printResult("Retries used:", String(result.retriesUsed));
-    printResult("Network:", result.network);
+    row("Status:", "SUCCESS");
+    row("Signature:", result.signature!.slice(0, 24) + "...");
+    row("Retries used:", String(result.retriesUsed));
+    row("Network:", result.network);
   } else {
-    printResult("Status:", "FAILED");
-    printResult("Error type:", result.error?.type ?? "unknown");
-    console.log("  Details:", result.error?.explanation);
+    row("Status:", "FAILED");
+    row("Error type:", result.error?.type ?? "unknown");
+    console.log("  Explanation:", result.error?.explanation);
   }
 }
 
 // ─── Test 2: AI diagnosis — insufficient funds ────────────────────────────────
 
 async function testInsufficientFunds(): Promise<void> {
-  header("TEST 2 — AI diagnosis: insufficient funds (ai: true)");
+  header("TEST 2 — AI diagnosis: insufficient funds  (ai: true)");
 
-  const broke = Keypair.generate(); // no airdrop — wallet has no SOL
+  // Fresh keypair with zero balance — no airdrop, that's the point.
+  const broke = Keypair.generate();
   const recipient = Keypair.generate();
 
   console.log();
-  console.log(`  Sender  : ${broke.publicKey.toBase58()} (empty wallet)`);
-  console.log(`  GROQ_API_KEY set: ${!!process.env.GROQ_API_KEY}`);
+  console.log(`  Sender  : ${broke.publicKey.toBase58()}  (empty wallet — intentional)`);
+  console.log(`  Groq AI : ${process.env.GROQ_API_KEY ? "enabled" : "disabled — set GROQ_API_KEY"}`);
   console.log();
-  console.log("  Simulating & calling Groq for diagnosis...");
-  console.log();
+  console.log("  Simulating transaction and calling Groq for diagnosis...");
 
   const tx = new Transaction().add(
     SystemProgram.transfer({
@@ -135,66 +166,69 @@ async function testInsufficientFunds(): Promise<void> {
     tx,
     wallet: makeWallet(broke),
     network: NETWORK,
-    mode: "fast",   // fast = no retries, surface the error immediately
-    ai: true,       // trigger Groq analysis
+    mode: "fast",  // surface the error immediately, no retries
+    ai: true,
   });
 
   console.log();
-  printResult("Status:", "FAILED (expected)");
-  printResult("Error type:", result.error?.type ?? "unknown");
+  row("Status:", "FAILED  (expected)");
+  row("Error type:", result.error?.type ?? "unknown");
   console.log();
   console.log("  AI Explanation:");
-  console.log(`    ${result.error?.explanation ?? "(none)"}`);
+  console.log(`    ${result.error?.explanation ?? "(none — GROQ_API_KEY not set)"}`);
   console.log();
   console.log("  AI Suggested Fix:");
   console.log(`    ${result.error?.suggestedFix ?? "(none)"}`);
 }
 
-// ─── Test 3: AI diagnosis — compute exceeded ──────────────────────────────────
+// ─── Test 3: Compute exceeded + auto-fix ─────────────────────────────────────
 
-async function testComputeExceeded(connection: Connection): Promise<void> {
-  header("TEST 3 — AI diagnosis: compute exceeded + auto-fix (ai: true)");
+async function testComputeExceeded(
+  connection: Connection,
+  sender: Keypair
+): Promise<void> {
+  header("TEST 3 — Compute exceeded → auto-fix → retry  (ai: true)");
 
-  const sender = Keypair.generate();
   const recipient = Keypair.generate();
-
   console.log();
   console.log(`  Sender  : ${sender.publicKey.toBase58()}`);
+  console.log(`  Groq AI : ${process.env.GROQ_API_KEY ? "enabled" : "disabled — set GROQ_API_KEY"}`);
   console.log();
 
-  await airdrop(connection, sender.publicKey, 0.1);
+  await ensureFunded(connection, sender.publicKey, "Sender");
 
-  // Force a compute budget that is impossibly low (1 CU) so simulation fails.
+  // CU limit of 1 guarantees the simulation fails with COMPUTE_EXCEEDED.
+  // safeSend auto-fix will replace it with 400 000 and re-simulate.
   const tx = new Transaction().add(
-    ComputeBudgetProgram.setComputeUnitLimit({ units: 1 }),  // way too low
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 1 }),
     SystemProgram.transfer({
       fromPubkey: sender.publicKey,
       toPubkey: recipient.publicKey,
-      lamports: 0.01 * LAMPORTS_PER_SOL,
+      lamports: 0.005 * LAMPORTS_PER_SOL,
     })
   );
   tx.feePayer = sender.publicKey;
 
-  console.log("  Sending with CU limit = 1 (auto-fix should increase it and retry)...");
+  console.log("  Sending with CU limit = 1  (auto-fix should bump it and succeed)...");
   console.log();
 
   const result = await safeSend({
     tx,
     wallet: makeWallet(sender),
     network: NETWORK,
-    mode: "safe",  // safe = retries with auto-fix applied
+    mode: "safe",
     ai: true,
   });
 
   console.log();
   if (result.success) {
-    printResult("Status:", "SUCCESS (auto-fix worked)");
-    printResult("Signature:", result.signature!.slice(0, 20) + "...");
-    printResult("Retries used:", String(result.retriesUsed));
+    row("Status:", "SUCCESS  (auto-fix worked)");
+    row("Signature:", result.signature!.slice(0, 24) + "...");
+    row("Retries used:", String(result.retriesUsed));
   } else {
-    printResult("Status:", "FAILED");
-    printResult("Error type:", result.error?.type ?? "unknown");
-    printResult("Retries used:", String(result.retriesUsed));
+    row("Status:", "FAILED");
+    row("Error type:", result.error?.type ?? "unknown");
+    row("Retries used:", String(result.retriesUsed));
     console.log();
     console.log("  AI Explanation:");
     console.log(`    ${result.error?.explanation ?? "(none)"}`);
@@ -209,20 +243,38 @@ async function testComputeExceeded(connection: Connection): Promise<void> {
 async function main(): Promise<void> {
   const connection = new Connection(DEVNET_RPC, "confirmed");
 
+  // Single persistent keypair shared by tests that need a funded wallet.
+  const sender = loadOrCreateKeypair();
+
   console.log("\n┌" + line + "┐");
   console.log("│" + pad("  FEMA — safeSend Test Suite") + "│");
   console.log("│" + pad("  Network : Solana Devnet") + "│");
-  console.log("│" + pad(`  AI mode : ${process.env.GROQ_API_KEY ? "enabled (Groq Llama 3.3-70b)" : "disabled — set GROQ_API_KEY to enable"}`) + "│");
+  console.log(
+    "│" +
+      pad(
+        `  AI      : ${
+          process.env.GROQ_API_KEY
+            ? "Groq  Llama 3.3-70b  (enabled)"
+            : "disabled — add GROQ_API_KEY to .env"
+        }`
+      ) +
+      "│"
+  );
+  console.log(
+    "│" +
+      pad(`  Keypair : ${sender.publicKey.toBase58().slice(0, 32)}...`) +
+      "│"
+  );
   console.log("└" + line + "┘");
 
-  await testHappyPath(connection);
+  await testHappyPath(connection, sender);
   await testInsufficientFunds();
-  await testComputeExceeded(connection);
+  await testComputeExceeded(connection, sender);
 
   console.log("\nAll tests complete.\n");
 }
 
 main().catch((err) => {
-  console.error("\nTest runner error:", err);
+  console.error("\nTest runner error:", err.message ?? err);
   process.exit(1);
 });

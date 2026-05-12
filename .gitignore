@@ -5,3 +5,4 @@ build
 coverage
 *.log
 PROJECT.md
+test-keypair.json

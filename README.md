@@ -1,6 +1,6 @@
-# FEMA — Fee Estimation & Management for Solana
+# FEMA
 
-FEMA is a TypeScript SDK that calculates optimal priority fees for Solana transactions in real time. Instead of hardcoding a fee or guessing, developers install FEMA and call one function to get the right fee based on what the network is actually paying right now.
+Fema is a TypeScript SDK that calculates optimal priority fees for Solana transactions in real time. Instead of hardcoding a fee or guessing, developers install FEMA and call one function to get the right fee based on what the network is actually paying right now.
 
 Supports **mainnet-beta** and **devnet**.
 
@@ -18,7 +18,7 @@ FEMA solves this by scanning recent blocks, building a real fee distribution, an
 
 ## How It Works
 
-1. FEMA connects to Solana via a built-in Helius-backed RPC proxy — no API key or RPC setup required
+1. Fema connects to Solana via a built-in Helius-backed RPC proxy — no API key or RPC setup required
 2. For each transaction in the last 30 blocks it extracts the fee paid in microLamports per compute unit
 3. It sorts these into a distribution and computes percentiles (p25, p50, p75)
 4. If you specify a protocol or pass your transaction, it filters the data to only transactions that used the same programs as yours
@@ -62,12 +62,12 @@ That is all a developer needs to do. No RPC key, no math, no guessing.
 
 ```ts
 const result = await estimateFee({
-  speed: "fast",              // "slow" | "medium" | "fast"
-  strategy: "balanced",       // "cheap" | "balanced" | "aggressive"
-  protocol: "jupiter",        // see supported protocols below
+  speed: "fast", // "slow" | "medium" | "fast"
+  strategy: "balanced", // "cheap" | "balanced" | "aggressive"
+  protocol: "jupiter", // see supported protocols below
   transaction: myTransaction, // pass your actual tx for automatic protocol detection
-  maxFee: 500_000,            // optional cap in microLamports
-  includeStats: true,         // include full distribution in response
+  maxFee: 500_000, // optional cap in microLamports
+  includeStats: true, // include full distribution in response
 });
 ```
 
@@ -170,7 +170,7 @@ The `fee` value is in **microLamports per compute unit** — the exact unit that
 ```ts
 init({
   cluster: "mainnet-beta", // "mainnet-beta" | "devnet" (default: "mainnet-beta")
-  cacheDurationMs: 7000,   // how long to cache results in ms (default: 7000)
+  cacheDurationMs: 7000, // how long to cache results in ms (default: 7000)
 });
 ```
 
