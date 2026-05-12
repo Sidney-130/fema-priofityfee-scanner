@@ -1,10 +1,8 @@
-# FEMA
+# Fema
 
-Fema is a TypeScript SDK that calculates optimal priority fees for Solana transactions in real time. Instead of hardcoding a fee or guessing, developers install FEMA and call one function to get the right fee based on what the network is actually paying right now.
+Fema is a TypeScript SDK for Solana with two tools: `estimateFee` calculates the right priority fee based on what the network is actually paying right now, and `safeSend` handles the full transaction lifecycle including simulation, signing, submission, and confirmation.
 
 Supports **mainnet-beta** and **devnet**.
-
----
 
 ## The Problem
 
@@ -12,9 +10,7 @@ Every Solana transaction can include a priority fee, a tip paid to validators to
 
 The fee you need also depends on what kind of transaction you are sending. A Jupiter swap competes with other Jupiter swaps. An NFT mint competes with other NFT mints. They are not in the same queue, so they should not use the same fee.
 
-FEMA solves this by scanning recent blocks, building a real fee distribution, and giving you a number you can use directly.
-
----
+Fema solves this by scanning recent blocks, building a real fee distribution, and giving you a number you can use directly.
 
 ## How It Works
 
@@ -26,17 +22,13 @@ FEMA solves this by scanning recent blocks, building a real fee distribution, an
 
 Results are cached for 7 seconds to avoid hammering the RPC on every call.
 
----
-
 ## Installation
 
 ```bash
 npm install fema-pf-calc
 ```
 
----
-
-## Quick Start
+## estimateFee Quick Start
 
 ```ts
 import { init, estimateFee } from "fema-pf-calc";
@@ -56,18 +48,16 @@ const priorityIx = ComputeBudgetProgram.setComputeUnitPrice({
 
 That is all a developer needs to do. No RPC key, no math, no guessing.
 
----
-
-## Options
+## estimateFee Options
 
 ```ts
 const result = await estimateFee({
-  speed: "fast", // "slow" | "medium" | "fast"
-  strategy: "balanced", // "cheap" | "balanced" | "aggressive"
-  protocol: "jupiter", // see supported protocols below
+  speed: "fast",             // "slow" | "medium" | "fast"
+  strategy: "balanced",      // "cheap" | "balanced" | "aggressive"
+  protocol: "jupiter",       // see supported protocols below
   transaction: myTransaction, // pass your actual tx for automatic protocol detection
-  maxFee: 500_000, // optional cap in microLamports
-  includeStats: true, // include full distribution in response
+  maxFee: 500_000,           // optional cap in microLamports
+  includeStats: true,        // include full distribution in response
 });
 ```
 
@@ -87,11 +77,9 @@ const result = await estimateFee({
 | `balanced`   | none                  | Hit the target exactly. Safe default for most use cases.                  |
 | `aggressive` | +15 percentile points | Slightly overpay to guarantee landing.                                    |
 
----
-
 ## Protocol-Aware Estimation
 
-The most powerful feature of FEMA. When you specify a protocol, FEMA filters the fee data to only transactions that used the same programs — giving you a fee based on your actual competition, not the whole network.
+The most powerful feature of Fema. When you specify a protocol, Fema filters the fee data to only transactions that used the same programs — giving you a fee based on your actual competition, not the whole network.
 
 ```ts
 // Jupiter swap
@@ -110,7 +98,7 @@ const { fee: pumpFee } = await estimateFee({
 });
 ```
 
-Alternatively, pass your actual transaction and FEMA will detect the protocol automatically:
+Alternatively, pass your actual transaction and Fema will detect the protocol automatically:
 
 ```ts
 const { fee } = await estimateFee({
@@ -132,9 +120,7 @@ const { fee } = await estimateFee({
 | `system`   | System Program (SOL transfers)                      |
 | `token`    | Token Program, Token 2022, Associated Token Program |
 
----
-
-## Response
+## estimateFee Response
 
 ```ts
 {
@@ -163,18 +149,14 @@ const { fee } = await estimateFee({
 
 The `fee` value is in **microLamports per compute unit** — the exact unit that `ComputeBudgetProgram.setComputeUnitPrice` expects. No conversion needed.
 
----
-
 ## Configuration
 
 ```ts
 init({
   cluster: "mainnet-beta", // "mainnet-beta" | "devnet" (default: "mainnet-beta")
-  cacheDurationMs: 7000, // how long to cache results in ms (default: 7000)
+  cacheDurationMs: 7000,   // how long to cache results in ms (default: 7000)
 });
 ```
-
----
 
 ## Sample Code
 
@@ -209,7 +191,98 @@ app.listen(8000, () => {
 export default app;
 ```
 
----
+## safeSend
+
+`safeSend` handles the full lifecycle of sending a Solana transaction. It simulates before sending, signs with your wallet, submits, and confirms on-chain. It catches errors before they cost SOL, retries automatically when safe to do so, and tells you exactly what went wrong when it isn't.
+
+## safeSend Quick Start
+
+```ts
+import { safeSend } from "fema-pf-calc";
+
+const result = await safeSend({
+  tx: myTransaction,
+  wallet: walletAdapter, // any wallet with signTransaction (Phantom, Backpack, etc.)
+  network: "mainnet-beta",
+  mode: "safe",
+});
+
+if (result.success) {
+  console.log("Confirmed:", result.signature);
+} else {
+  console.log("Failed:", result.error?.type);
+}
+```
+
+## safeSend Options
+
+```ts
+const result = await safeSend({
+  tx: myTransaction,          // Transaction | VersionedTransaction
+  wallet: walletAdapter,      // must implement signTransaction
+  network: "mainnet-beta",    // "devnet" | "mainnet-beta" (default: "devnet")
+  mode: "safe",               // "safe" | "fast" (default: "safe")
+  ai: true,                   // enable AI diagnostics on failure (default: false)
+});
+```
+
+### Mode
+
+| Mode   | What it does                                                               |
+| ------ | -------------------------------------------------------------------------- |
+| `safe` | Simulates first, retries up to 3× on recoverable errors, confirms on-chain |
+| `fast` | Simulates first, sends once, returns immediately — no retries              |
+
+## safeSend Response
+
+```ts
+// Success
+{ success: true, signature: "5Kj...", network: "mainnet-beta", retriesUsed: 0 }
+
+// Failure
+{
+  success: false,
+  network: "mainnet-beta",
+  retriesUsed: 2,
+  error: {
+    type: "INSUFFICIENT_FUNDS",
+    logs: ["..."],
+
+    // only included when ai: true
+    explanation: "The sender account does not have enough lamports...",
+    suggestedFix: "Fund the account with at least 0.05 SOL before retrying.",
+  }
+}
+```
+
+### Error Types
+
+| Type                   | Recoverable | What happened                                     |
+| ---------------------- | ----------- | ------------------------------------------------- |
+| `INSUFFICIENT_FUNDS`   | No          | Sender cannot cover the transfer + fees           |
+| `BLOCKHASH_EXPIRED`    | Yes         | Blockhash went stale, retried with a fresh one    |
+| `COMPUTE_EXCEEDED`     | Yes         | Compute limit too low, auto-bumped and retried    |
+| `INVALID_INSTRUCTION`  | No          | Instruction references a wrong or unknown program |
+| `NETWORK_FAILURE`      | No          | Could not reach the RPC                           |
+| `SEND_FAILED`          | No          | Transaction was rejected at submission            |
+| `SIGNING_REJECTED`     | No          | Wallet refused to sign                            |
+| `CONFIRMATION_TIMEOUT` | No          | Transaction was sent but not confirmed in time    |
+| `MAX_RETRIES_EXCEEDED` | No          | Hit the 3-retry limit without landing             |
+
+## AI Diagnostics
+
+Set `ai: true` and add a `GROQ_API_KEY` to your environment to get a plain-English explanation and a concrete fix suggestion on every failure.
+
+```ts
+const result = await safeSend({ tx, wallet, network: "mainnet-beta", ai: true });
+
+if (!result.success) {
+  console.log(result.error?.explanation);  // "The compute budget was exceeded..."
+  console.log(result.error?.suggestedFix); // "Add ComputeBudgetProgram.setComputeUnitLimit..."
+}
+```
+
+Get a free Groq API key at console.groq.com. Fema uses Llama 3.3-70b under the hood and falls back silently if the key is missing or the API is unavailable.
 
 ## License
 
